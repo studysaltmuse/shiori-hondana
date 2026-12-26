@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2b1d16">
+<meta name="color-scheme" content="light">
+<title>栞の本棚 — 読書記録が本棚として育つ</title>
+<meta name="description" content="読んでいる本を登録すると、背表紙になって本棚に並ぶ読書記録。進捗・読了・称号つき、データはブラウザに保存。">
+<style>
+:root{
+  --walnut:#2b1d16; --walnut2:#3d2a1e; --paper:#f7f1e5; --paper2:#efe4d0;
+  --ink:#2a211a; --muted:#6f5f4f; --verm:#b3402a; --gold:#a87f24; --sage:#4f6b48;
+  --line:#d8c8ab; --surface:#fffaf0; --r-s:8px; --r-m:12px; --r-l:16px;
+  --shadow:0 1px 2px rgba(43,29,22,.14),0 10px 28px rgba(43,29,22,.16);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;line-height:1.65}
+h1,h2,.serif{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
+button,input,select{font:inherit}
+button{cursor:pointer;min-height:44px}
+:focus-visible{outline:3px solid var(--verm);outline-offset:2px;border-radius:4px}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 20px 56px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 24px;margin-bottom:20px}
+h1{font-size:clamp(30px,5vw,44px);margin:0;letter-spacing:.04em}
+.lede{margin:0;color:var(--muted);max-width:34em}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 18px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m);
+  padding:10px 16px;box-shadow:var(--shadow)}
+.stat b{display:block;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+.stat.title b{color:var(--verm);font-size:20px}
+/* 本棚（大胆さの1か所） */
+.shelf{background:linear-gradient(180deg,var(--walnut2),var(--walnut));
+  border-radius:var(--r-l);padding:26px 22px 0;box-shadow:var(--shadow);margin-bottom:22px}
+.spines{display:flex;align-items:flex-end;gap:5px;min-height:236px;flex-wrap:wrap}
+.spine{border:none;border-radius:5px 5px 2px 2px;color:#fdf6e7;position:relative;
+  writing-mode:vertical-rl;text-orientation:mixed;padding:14px 0 12px;
+  display:flex;align-items:center;justify-content:flex-start;gap:8px;
+  font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:14px;letter-spacing:.12em;
+  box-shadow:inset 3px 0 5px rgba(255,255,255,.22),inset -3px 0 5px rgba(0,0,0,.28);
+  transition:transform .18s ease}
+.spine:hover{transform:translateY(-6px)}
+.spine[aria-pressed="true"]{transform:translateY(-10px);outline:3px solid var(--gold);outline-offset:2px}
+.spine .band{width:70%;height:3px;background:rgba(253,246,231,.75);border-radius:2px;flex:none}
+.spine .done-mark{writing-mode:horizontal-tb;font-size:10px;background:var(--gold);
+  color:#2b1d16;border-radius:99px;padding:1px 7px;letter-spacing:.05em;flex:none}
+.plank{height:16px;margin:0 -22px;background:linear-gradient(180deg,#5a3d28,#3a2718);
+  border-radius:0 0 var(--r-l) var(--r-l);box-shadow:0 8px 18px rgba(43,29,22,.35)}
+.empty-shelf{color:#e8dcc4;padding:36px 8px 48px;text-align:center}
+.empty-shelf p{margin:0 0 14px}
+.btn{background:var(--verm);color:#fff;border:1px solid var(--verm);border-radius:var(--r-s);
+  padding:10px 18px;font-weight:700}
+.btn:hover{background:#9c3723}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--muted)}
+.btn.small{min-height:44px;padding:8px 14px;font-size:14px}
+.empty-shelf .btn{background:var(--gold);border-color:var(--gold);color:#2b1d16}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);
+  padding:20px;box-shadow:var(--shadow)}
+.card h2{margin:0 0 14px;font-size:20px}
+label{display:block;font-size:13px;font-weight:700;margin:12px 0 4px}
+input[type=text],input[type=number]{width:100%;font-size:16px;padding:11px 12px;
+  border:1px solid var(--line);border-radius:var(--r-s);background:#fff;color:var(--ink)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+form .btn{margin-top:16px;width:100%}
+.hint{font-size:13px;color:var(--muted);margin:8px 0 0}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.tab{background:transparent;border:1px solid var(--line);border-radius:99px;padding:8px 16px}
+.tab[aria-pressed="true"]{background:var(--walnut);color:#fdf6e7;border-color:var(--walnut)}
+ul.books{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.book{border:1px solid var(--line);border-radius:var(--r-m);padding:12px 14px;background:#fff}
+.book.sel{border-color:var(--gold);box-shadow:0 0 0 2px rgba(168,127,36,.35)}
+.book .t{font-weight:700}
+.book .a{color:var(--muted);font-size:13px}
+.bar{height:8px;background:var(--paper2);border-radius:99px;overflow:hidden;margin:8px 0 6px}
+.bar i{display:block;height:100%;background:var(--sage);border-radius:99px}
+.book .meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);
+  font-variant-numeric:tabular-nums}
+.stamp{display:inline-block;color:var(--verm);border:2px solid var(--verm);border-radius:6px;
+  padding:0 8px;font-size:12px;font-weight:700;transform:rotate(-3deg)}
+.detail .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+input[type=range]{width:100%;min-height:44px;accent-color:var(--sage)}
+.notice{min-height:1.6em;color:var(--verm);font-weight:700;margin:10px 0 0}
+footer{margin-top:28px;color:var(--muted);font-size:13px;display:flex;flex-wrap:wrap;gap:8px 20px}
+@media (max-width:860px){.grid{grid-template-columns:1fr}.spines{min-height:200px}}
+@media (prefers-reduced-motion:reduce){.spine{transition:none}.spine:hover{transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>栞の本棚</h1>
+  <p class="lede">読んでいる本を登録すると、背表紙になって棚に並びます。栞を進めるたび、本棚と記録が育ちます。データはこのブラウザに保存されます。</p>
+</header>
+
+<section class="stats" aria-label="読書の記録">
+  <div class="stat"><b id="stBooks">0</b><span>棚の本</span></div>
+  <div class="stat"><b id="stDone">0</b><span>読了</span></div>
+  <div class="stat"><b id="stPages">0</b><span>読んだページ</span></div>
+  <div class="stat title"><b id="stTitle">本棚の住人</b><span>称号</span></div>
+</section>
+
+<section class="shelf" aria-label="本棚">
+  <div class="spines" id="spines"></div>
+  <div class="plank" aria-hidden="true"></div>
+</section>
+
+<div class="grid">
+  <section class="card">
+    <h2>本を棚に加える</h2>
+    <form id="addForm">
+      <label for="fTitle">題名（必須）</label>
+      <input type="text" id="fTitle" maxlength="80" autocomplete="off" placeholder="例：吾輩は猫である">
+      <label for="fAuthor">著者</label>
+      <input type="text" id="fAuthor" maxlength="60" autocomplete="off" placeholder="例：夏目漱石">
+      <div class="row2">
+        <div><label for="fTotal">総ページ数</label>
+          <input type="number" id="fTotal" min="1" max="100000" inputmode="numeric" placeholder="300"></div>
+        <div><label for="fNow">いまのページ</label>
+          <input type="number" id="fNow" min="0" max="100000" inputmode="numeric" placeholder="0"></div>
+      </div>
+      <button class="btn" type="submit">棚に並べる</button>
+      <p class="hint">総ページ数が分からなければ空欄で大丈夫です（300ページとして扱います）。</p>
+    </form>
+    <p class="notice" id="notice" role="status"></p>
+  </section>
+
+  <section class="card">
+    <h2>栞と記録</h2>
+    <div class="tabs" role="group" aria-label="絞り込み">
+      <button class="tab" data-filter="all" aria-pressed="true">すべて</button>
+      <button class="tab" data-filter="reading" aria-pressed="false">読書中</button>
+      <button class="tab" data-filter="done" aria-pressed="false">読了</button>
+      <button class="tab" data-filter="unread" aria-pressed="false">未読</button>
+    </div>
+    <ul class="books" id="bookList"></ul>
+    <div class="detail" id="detail"></div>
+  </section>
+</div>
+
+<footer>
+  <button class="btn ghost small" id="copyBtn" type="button">本棚の記録をコピー</button>
+  <span>背表紙の色と高さは題名から決まります。同じ本はいつも同じ姿で並びます。</span>
+</footer>
+</div>
+
+<script>
+"use strict";
+const KEY="shiori-hondana-v1";
+const PALETTE=["#7a2e2e","#2e4a6b","#3f5d3a","#6b4a7a","#8a5a24","#275e5e","#93355a","#4a4a72","#7a4a2e","#33523f"];
+const TITLES=[[0,"本棚の住人"],[1,"栞の使い手"],[3,"読了の旅人"],[6,"棚の守り人"],[10,"蔵書の主"],[20,"図書館の番人"]];
+const $=id=>document.getElementById(id);
+let books=[], filter="all", selectedId=null;
+
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function clampPage(now,total){return Math.max(0,Math.min(total,Math.round(now)||0))}
+function sanitize(raw){
+  if(!Array.isArray(raw))return[];
+  return raw.filter(b=>b&&typeof b==="object"&&typeof b.title==="string"&&b.title.trim())
+    .slice(0,300).map(b=>{
+      const total=Math.max(1,Math.min(100000,Math.round(+b.total)||300));
+      return{id:String(b.id||hash(b.title+Math.random())),title:b.title.trim().slice(0,80),
+        author:typeof b.author==="string"?b.author.trim().slice(0,60):"",
+        total,now:clampPage(+b.now||0,total),
+        addedAt:typeof b.addedAt==="string"?b.addedAt:"",
+        doneAt:typeof b.doneAt==="string"?b.doneAt:""};
+    });
+}
+function load(){try{books=sanitize(JSON.parse(localStorage.getItem(KEY)||"[]"))}catch(e){books=[]}}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(books));return true}
+  catch(e){notice("保存できませんでした。ブラウザの空き容量を確認してください。");return false}
+}
+function notice(msg){$("notice").textContent=msg}
+function statusOf(b){return b.now>=b.total?"done":(b.now>0?"reading":"unread")}
+function pct(b){return Math.round(b.now/b.total*100)}
+function titleFor(done,pages){
+  let t=TITLES[0][1];
+  for(const[n,name]of TITLES)if(done>=n)t=name;
+  if(pages>=10000&&done>=10)t="万ページの読者";
+  return t;
+}
+function spineStyle(b){
+  const h=hash(b.title+"|"+b.author);
+  const w=Math.round(44+Math.min(28,b.total/40));      // 厚い本ほど太い背表紙（44〜72px）
+  const ht=196+(h%36);                                 // 高さ 196〜232px
+  return{width:w,height:ht,color:PALETTE[h%PALETTE.length]};
+}
+function esc(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+function render(){
+  const done=books.filter(b=>statusOf(b)==="done").length;
+  const pages=books.reduce((s,b)=>s+b.now,0);
+  $("stBooks").textContent=books.length;
+  $("stDone").textContent=done;
+  $("stPages").textContent=pages.toLocaleString("ja-JP");
+  $("stTitle").textContent=titleFor(done,pages);
+
+  const sp=$("spines");sp.innerHTML="";
+  if(!books.length){
+    sp.innerHTML='<div class="empty-shelf"><p>棚はまだ空っぽです。最初の1冊を並べてみましょう。</p>'+
+      '<button class="btn" id="sampleBtn" type="button">見本の3冊を並べる</button></div>';
+    $("sampleBtn").addEventListener("click",addSamples);
+  }else{
+    for(const b of books){
+      const st=spineStyle(b),btn=document.createElement("button");
+      btn.className="spine";btn.type="button";
+      btn.style.width=st.width+"px";btn.style.height=st.height+"px";btn.style.background=st.color;
+      btn.setAttribute("aria-pressed",String(b.id===selectedId));
+      btn.setAttribute("aria-label",b.title+"（"+pct(b)+"%）");
+      btn.innerHTML='<span class="band"></span><span>'+esc(b.title)+'</span>'+
+        (statusOf(b)==="done"?'<span class="done-mark">読了</span>':"");
+      btn.addEventListener("click",()=>{selectedId=b.id;render()});
+      sp.appendChild(btn);
+    }
+  }
+
+  const list=$("bookList");list.innerHTML="";
+  const shown=books.filter(b=>filter==="all"||statusOf(b)===filter);
+  if(books.length&&!shown.length)
+    list.innerHTML='<li class="hint">この棚にはまだ本がありません。</li>';
+  for(const b of shown){
+    const li=document.createElement("li");
+    li.className="book"+(b.id===selectedId?" sel":"");
+    li.innerHTML='<div class="t">'+esc(b.title)+
+      (statusOf(b)==="done"?' <span class="stamp">読了</span>':"")+'</div>'+
+      (b.author?'<div class="a">'+esc(b.author)+'</div>':"")+
+      '<div class="bar" role="progressbar" aria-valuenow="'+pct(b)+'" aria-valuemin="0" aria-valuemax="100" aria-label="'+esc(b.title)+'の進捗"><i style="width:'+pct(b)+'%"></i></div>'+
+      '<div class="meta"><span>'+b.now+" / "+b.total+' ページ</span><span>'+pct(b)+'%</span>'+
+      (b.doneAt?'<span>読了日 '+esc(b.doneAt)+'</span>':"")+'</div>';
+    li.addEventListener("click",()=>{selectedId=b.id;render()});
+    list.appendChild(li);
+  }
+  renderDetail();
+}
+
+function renderDetail(){
+  const d=$("detail"),b=books.find(x=>x.id===selectedId);
+  if(!b){d.innerHTML=books.length?'<p class="hint">背表紙か一覧の本を選ぶと、栞を進められます。</p>':"";return}
+  d.innerHTML='<h2 class="serif" style="margin-top:18px">'+esc(b.title)+'</h2>'+
+    '<label for="pageRange">栞の位置（'+b.now+" / "+b.total+' ページ・'+pct(b)+'%）</label>'+
+    '<input type="range" id="pageRange" min="0" max="'+b.total+'" value="'+b.now+'">'+
+    '<div class="actions">'+
+    '<button class="btn ghost small" data-step="10" type="button">+10ページ</button>'+
+    '<button class="btn ghost small" data-step="50" type="button">+50ページ</button>'+
+    '<button class="btn small" id="finishBtn" type="button">読了にする</button>'+
+    '<button class="btn ghost small" id="delBtn" type="button">棚から外す</button></div>';
+  $("pageRange").addEventListener("input",e=>setPage(b,+e.target.value,false));
+  $("pageRange").addEventListener("change",()=>render());
+  d.querySelectorAll("[data-step]").forEach(btn=>
+    btn.addEventListener("click",()=>{setPage(b,b.now+(+btn.dataset.step),true)}));
+  $("finishBtn").addEventListener("click",()=>setPage(b,b.total,true));
+  $("delBtn").addEventListener("click",()=>{
+    if(!confirm("「"+b.title+"」を棚から外しますか？"))return;
+    books=books.filter(x=>x.id!==b.id);selectedId=null;
+    if(save())notice("棚から外しました。");render();
+  });
+}
+function setPage(b,now,rerender){
+  const wasDone=statusOf(b)==="done";
+  b.now=clampPage(now,b.total);
+  if(statusOf(b)==="done"&&!wasDone){
+    b.doneAt=new Date().toISOString().slice(0,10);
+    notice("「"+b.title+"」読了です。おめでとうございます。");
+  }else if(statusOf(b)!=="done"){b.doneAt=""}
+  save();
+  if(rerender)render();
+  else{ // スライダー操作中は数字だけ更新（再描画でつまみを失わない）
+    const lbl=document.querySelector('label[for="pageRange"]');
+    if(lbl)lbl.textContent="栞の位置（"+b.now+" / "+b.total+" ページ・"+pct(b)+"%）";
+  }
+}
+function addSamples(){
+  const s=[["吾輩は猫である","夏目漱石",610,180],["銀河鉄道の夜","宮沢賢治",240,240],
+           ["星の王子さま","サン＝テグジュペリ",120,45]];
+  for(const[title,author,total,now]of s)
+    books.push({id:String(hash(title+Date.now()+Math.random())),title,author,total,now,
+      addedAt:new Date().toISOString().slice(0,10),
+      doneAt:now>=total?new Date().toISOString().slice(0,10):""});
+  if(save())notice("見本の3冊を並べました。自由に栞を進めてください。");
+  render();
+}
+$("addForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const title=$("fTitle").value.trim();
+  if(!title){notice("題名を入れてください。");$("fTitle").focus();return}
+  const total=Math.max(1,Math.min(100000,Math.round(+$("fTotal").value)||300));
+  const b={id:String(hash(title+Date.now()+Math.random())),title,
+    author:$("fAuthor").value.trim(),total,
+    now:clampPage(+$("fNow").value||0,total),
+    addedAt:new Date().toISOString().slice(0,10),doneAt:""};
+  if(statusOf(b)==="done")b.doneAt=b.addedAt;
+  books.push(b);selectedId=b.id;
+  if(save())notice("「"+title+"」を棚に並べました。");
+  e.target.reset();render();
+});
+document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>{
+  filter=t.dataset.filter;
+  document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-pressed",String(x===t)));
+  render();
+}));
+$("copyBtn").addEventListener("click",async()=>{
+  const done=books.filter(b=>statusOf(b)==="done").length;
+  const pages=books.reduce((s,b)=>s+b.now,0);
+  const lines=["栞の本棚 — 棚の本 "+books.length+"冊 / 読了 "+done+"冊 / 読んだページ "+pages+
+    " / 称号「"+titleFor(done,pages)+"」",
+    ...books.map(b=>"・"+b.title+(b.author?"（"+b.author+"）":"")+" "+pct(b)+"%"+
+      (statusOf(b)==="done"?" 読了":""))];
+  try{await navigator.clipboard.writeText(lines.join("\n"));notice("本棚の記録をコピーしました。")}
+  catch(e){notice("コピーできませんでした。")}
+});
+load();render();
+</script>
+</body>
+</html>
