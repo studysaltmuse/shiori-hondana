@@ -19,7 +19,7 @@ html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--paper);color:var(--ink);
   font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;line-height:1.65}
 h1,h2,.serif{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
-button,input,select{font:inherit}
+button,input,select,textarea{font:inherit}
 button{cursor:pointer;min-height:44px}
 :focus-visible{outline:3px solid var(--verm);outline-offset:2px;border-radius:4px}
 .wrap{max-width:1080px;margin:0 auto;padding:24px 20px 56px}
@@ -63,8 +63,9 @@ h1{font-size:clamp(30px,5vw,44px);margin:0;letter-spacing:.04em}
   padding:20px;box-shadow:var(--shadow)}
 .card h2{margin:0 0 14px;font-size:20px}
 label{display:block;font-size:13px;font-weight:700;margin:12px 0 4px}
-input[type=text],input[type=number]{width:100%;font-size:16px;padding:11px 12px;
+input[type=text],input[type=number],textarea{width:100%;font-size:16px;padding:11px 12px;
   border:1px solid var(--line);border-radius:var(--r-s);background:#fff;color:var(--ink)}
+textarea{min-height:96px;resize:vertical;line-height:1.6}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 form .btn{margin-top:16px;width:100%}
 .hint{font-size:13px;color:var(--muted);margin:8px 0 0}
@@ -85,6 +86,21 @@ ul.books{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .detail .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 input[type=range]{width:100%;min-height:44px;accent-color:var(--sage)}
 .notice{min-height:1.6em;color:var(--verm);font-weight:700;margin:10px 0 0}
+.book-title{background:none;border:none;padding:0;min-height:44px;text-align:left;font-weight:700;color:var(--ink)}
+.stars{display:flex;gap:4px;margin:4px 0 2px}
+.stars button{background:none;border:none;min-width:44px;padding:4px 2px;font-size:24px;line-height:1;color:#c9b48a}
+.stars button[aria-pressed="true"]{color:var(--gold)}
+.star-line{color:var(--gold);letter-spacing:.08em}
+.memo-excerpt{color:var(--muted);font-size:13px;margin-top:6px;white-space:pre-wrap;word-break:break-word}
+.chart-card{margin-top:20px}
+.month-chart{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;align-items:end;min-height:190px}
+.month{display:grid;grid-template-rows:1fr auto auto;gap:6px;text-align:center;height:190px}
+.month .track{display:flex;align-items:flex-end;justify-content:center;border-bottom:2px solid var(--line)}
+.month .col{width:min(52px,80%);min-height:3px;background:linear-gradient(180deg,var(--sage),#3d5638);
+  border-radius:6px 6px 0 0}
+.month .val{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;line-height:1.35}
+.month .lab{font-weight:700;font-size:13px}
+@media (max-width:560px){.month-chart{gap:6px}.month .val{font-size:11px}}
 footer{margin-top:28px;color:var(--muted);font-size:13px;display:flex;flex-wrap:wrap;gap:8px 20px}
 @media (max-width:860px){.grid{grid-template-columns:1fr}.spines{min-height:200px}}
 @media (prefers-reduced-motion:reduce){.spine{transition:none}.spine:hover{transform:none}}
@@ -142,6 +158,12 @@ footer{margin-top:28px;color:var(--muted);font-size:13px;display:flex;flex-wrap:
   </section>
 </div>
 
+<section class="card chart-card" aria-label="月ごとの読了">
+  <h2>読了の歩み（直近6か月）</h2>
+  <div class="month-chart" id="monthChart"></div>
+  <p class="hint">読了した月の冊数とページ数です。栞が最後まで進んだ本だけを数えます。</p>
+</section>
+
 <footer>
   <button class="btn ghost small" id="copyBtn" type="button">本棚の記録をコピー</button>
   <span>背表紙の色と高さは題名から決まります。同じ本はいつも同じ姿で並びます。</span>
@@ -158,16 +180,43 @@ let books=[], filter="all", selectedId=null;
 
 function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function clampPage(now,total){return Math.max(0,Math.min(total,Math.round(now)||0))}
+function todayStr(d){
+  d=d||new Date();
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function validDate(s){
+  if(typeof s!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;
+  const[y,m,d]=s.split("-").map(Number),dt=new Date(y,m-1,d);
+  return dt.getFullYear()===y&&dt.getMonth()===m-1&&dt.getDate()===d;
+}
+function monthlyStats(list,base){
+  base=base||new Date();
+  const out=[];
+  for(let i=5;i>=0;i--){
+    const dt=new Date(base.getFullYear(),base.getMonth()-i,1);
+    const key=dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0");
+    const hit=list.filter(b=>validDate(b.doneAt)&&b.doneAt.slice(0,7)===key&&b.now>=b.total);
+    out.push({key,label:(dt.getMonth()+1)+"月",count:hit.length,
+      pages:hit.reduce((sum,b)=>sum+b.total,0)});
+  }
+  return out;
+}
 function sanitize(raw){
   if(!Array.isArray(raw))return[];
+  const seen=new Set();
   return raw.filter(b=>b&&typeof b==="object"&&typeof b.title==="string"&&b.title.trim())
     .slice(0,300).map(b=>{
       const total=Math.max(1,Math.min(100000,Math.round(+b.total)||300));
-      return{id:String(b.id||hash(b.title+Math.random())),title:b.title.trim().slice(0,80),
+      let id=String(b.id||hash(b.title+Math.random()));
+      if(seen.has(id))id=id+"-"+hash(b.title+seen.size+Math.random());
+      seen.add(id);
+      return{id,title:b.title.trim().slice(0,80),
         author:typeof b.author==="string"?b.author.trim().slice(0,60):"",
         total,now:clampPage(+b.now||0,total),
-        addedAt:typeof b.addedAt==="string"?b.addedAt:"",
-        doneAt:typeof b.doneAt==="string"?b.doneAt:""};
+        addedAt:validDate(b.addedAt)?b.addedAt:"",
+        doneAt:validDate(b.doneAt)?b.doneAt:"",
+        rating:Math.max(0,Math.min(5,Math.round(+b.rating)||0)),
+        memo:typeof b.memo==="string"?b.memo.slice(0,500):""};
     });
 }
 function load(){try{books=sanitize(JSON.parse(localStorage.getItem(KEY)||"[]"))}catch(e){books=[]}}
@@ -226,15 +275,24 @@ function render(){
   for(const b of shown){
     const li=document.createElement("li");
     li.className="book"+(b.id===selectedId?" sel":"");
-    li.innerHTML='<div class="t">'+esc(b.title)+
+    li.innerHTML='<div class="t"><button class="book-title" type="button">'+esc(b.title)+'</button>'+
       (statusOf(b)==="done"?' <span class="stamp">読了</span>':"")+'</div>'+
+      (b.rating?'<div class="star-line" aria-label="星'+b.rating+'つ">'+"★".repeat(b.rating)+"☆".repeat(5-b.rating)+'</div>':"")+
       (b.author?'<div class="a">'+esc(b.author)+'</div>':"")+
       '<div class="bar" role="progressbar" aria-valuenow="'+pct(b)+'" aria-valuemin="0" aria-valuemax="100" aria-label="'+esc(b.title)+'の進捗"><i style="width:'+pct(b)+'%"></i></div>'+
       '<div class="meta"><span>'+b.now+" / "+b.total+' ページ</span><span>'+pct(b)+'%</span>'+
-      (b.doneAt?'<span>読了日 '+esc(b.doneAt)+'</span>':"")+'</div>';
-    li.addEventListener("click",()=>{selectedId=b.id;render()});
+      (b.doneAt?'<span>読了日 '+esc(b.doneAt)+'</span>':"")+'</div>'+
+      (b.memo?'<div class="memo-excerpt">'+esc(b.memo.slice(0,120))+(b.memo.length>120?"…":"")+'</div>':"");
+    li.querySelector(".book-title").addEventListener("click",()=>{selectedId=b.id;render()});
     list.appendChild(li);
   }
+  const months=monthlyStats(books),maxPages=Math.max(1,...months.map(m=>m.pages));
+  $("monthChart").innerHTML=months.map(m=>
+    '<div class="month"><div class="track"><div class="col" style="height:'+
+    Math.max(2,Math.round(m.pages/maxPages*128))+'px" role="img" aria-label="'+
+    m.label+' 読了'+m.count+'冊 '+m.pages+'ページ"></div></div>'+
+    '<div class="val">'+(m.count?m.count+"冊<br>"+m.pages.toLocaleString("ja-JP")+"p":"0冊")+'</div>'+
+    '<div class="lab">'+m.label+'</div></div>').join("");
   renderDetail();
 }
 
@@ -244,11 +302,23 @@ function renderDetail(){
   d.innerHTML='<h2 class="serif" style="margin-top:18px">'+esc(b.title)+'</h2>'+
     '<label for="pageRange">栞の位置（'+b.now+" / "+b.total+' ページ・'+pct(b)+'%）</label>'+
     '<input type="range" id="pageRange" min="0" max="'+b.total+'" value="'+b.now+'">'+
+    '<label>星評価</label><div class="stars" role="group" aria-label="星評価">'+
+    [1,2,3,4,5].map(n=>'<button type="button" data-star="'+n+'" aria-pressed="'+String(b.rating>=n)+
+      '" aria-label="星'+n+'つ">'+(b.rating>=n?"★":"☆")+'</button>').join("")+'</div>'+
+    '<label for="memoInput">感想メモ</label>'+
+    '<textarea id="memoInput" maxlength="500" placeholder="心に残った一文や、読み終えた気持ちを短く。入力すると自動で保存されます。">'+esc(b.memo)+'</textarea>'+
     '<div class="actions">'+
     '<button class="btn ghost small" data-step="10" type="button">+10ページ</button>'+
     '<button class="btn ghost small" data-step="50" type="button">+50ページ</button>'+
     '<button class="btn small" id="finishBtn" type="button">読了にする</button>'+
     '<button class="btn ghost small" id="delBtn" type="button">棚から外す</button></div>';
+  d.querySelectorAll("[data-star]").forEach(btn=>btn.addEventListener("click",()=>{
+    const n=+btn.dataset.star;b.rating=(b.rating===n?0:n);
+    if(save())notice(b.rating?"星"+b.rating+"つにしました。":"星評価を消しました。");
+    render();
+  }));
+  $("memoInput").addEventListener("input",e=>{b.memo=e.target.value.slice(0,500);save()});
+  $("memoInput").addEventListener("change",()=>notice("感想メモを保存しました。"));
   $("pageRange").addEventListener("input",e=>setPage(b,+e.target.value,false));
   $("pageRange").addEventListener("change",()=>render());
   d.querySelectorAll("[data-step]").forEach(btn=>
@@ -264,7 +334,7 @@ function setPage(b,now,rerender){
   const wasDone=statusOf(b)==="done";
   b.now=clampPage(now,b.total);
   if(statusOf(b)==="done"&&!wasDone){
-    b.doneAt=new Date().toISOString().slice(0,10);
+    b.doneAt=todayStr();
     notice("「"+b.title+"」読了です。おめでとうございます。");
   }else if(statusOf(b)!=="done"){b.doneAt=""}
   save();
@@ -279,8 +349,7 @@ function addSamples(){
            ["星の王子さま","サン＝テグジュペリ",120,45]];
   for(const[title,author,total,now]of s)
     books.push({id:String(hash(title+Date.now()+Math.random())),title,author,total,now,
-      addedAt:new Date().toISOString().slice(0,10),
-      doneAt:now>=total?new Date().toISOString().slice(0,10):""});
+      addedAt:todayStr(),doneAt:now>=total?todayStr():"",rating:0,memo:""});
   if(save())notice("見本の3冊を並べました。自由に栞を進めてください。");
   render();
 }
@@ -292,7 +361,7 @@ $("addForm").addEventListener("submit",e=>{
   const b={id:String(hash(title+Date.now()+Math.random())),title,
     author:$("fAuthor").value.trim(),total,
     now:clampPage(+$("fNow").value||0,total),
-    addedAt:new Date().toISOString().slice(0,10),doneAt:""};
+    addedAt:todayStr(),doneAt:"",rating:0,memo:""};
   if(statusOf(b)==="done")b.doneAt=b.addedAt;
   books.push(b);selectedId=b.id;
   if(save())notice("「"+title+"」を棚に並べました。");
@@ -309,7 +378,7 @@ $("copyBtn").addEventListener("click",async()=>{
   const lines=["栞の本棚 — 棚の本 "+books.length+"冊 / 読了 "+done+"冊 / 読んだページ "+pages+
     " / 称号「"+titleFor(done,pages)+"」",
     ...books.map(b=>"・"+b.title+(b.author?"（"+b.author+"）":"")+" "+pct(b)+"%"+
-      (statusOf(b)==="done"?" 読了":""))];
+      (statusOf(b)==="done"?" 読了":"")+(b.rating?" "+"★".repeat(b.rating):""))];
   try{await navigator.clipboard.writeText(lines.join("\n"));notice("本棚の記録をコピーしました。")}
   catch(e){notice("コピーできませんでした。")}
 });
